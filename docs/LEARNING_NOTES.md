@@ -588,3 +588,106 @@ examiner might ask, with short answers.
    The map library needs a separate render-engine artifact on Android. Without it, the app built and
    all JVM tests passed, but opening the Map tab crashed with `UnsatisfiedLinkError`. Trying it on the
    emulator found it; the library's getting-started docs gave the missing `runtimeOnly` dependency.
+
+---
+
+## Phase 8: Tests and documentation
+
+### Concepts used
+
+- **Testing a ViewModel on the JVM**: `viewModelScope` runs on `Dispatchers.Main`, which doesn't
+  exist outside Android. `MainDispatcherRule` swaps in a `StandardTestDispatcher` with
+  `Dispatchers.setMain`, and `runTest(rule.dispatcher)` makes the test and the ViewModel share one
+  **virtual clock**.
+- **Virtual time**: nothing scheduled runs until the test says so. `advanceTimeBy(ms)` moves the
+  clock, `runCurrent()` runs what is due now, `advanceUntilIdle()` runs everything left in the
+  foreground. A 300 ms debounce is checked exactly: nothing at 299 ms, one search at 301 ms.
+- **Collecting in tests**: `uiState` uses `WhileSubscribed`, so a test must collect it (in
+  `backgroundScope`, which is cancelled when the test ends). One-shot `SharedFlow` events are
+  collected on an `UnconfinedTestDispatcher`, so each is received the moment it's emitted.
+  `advanceUntilIdle()` doesn't run background work on its own, so a queued collector would never
+  take the event, and the ViewModel's `emit` would stay suspended.
+- **Fakes over mocks**: `FeedDataSource` and `PostItemDataSource` are small interfaces, so the tests
+  pass hand-written fakes with fixed lists and call logs. There's no mocking library to learn and
+  nothing magic to explain.
+- **`unitTests.isReturnDefaultValues = true`**: the JVM's `android.jar` is stubs that throw. This
+  option makes them return 0/null, so `Log.d` in a ViewModel doesn't fail the test.
+- **Simulating process death**: copy every value out of a `SavedStateHandle` into a new one and
+  build a new ViewModel from it. That is what Android hands back after killing the process.
+- **Compose UI tests**: `createComposeRule()` hosts a composable in a test activity. Nodes are found
+  by `testTag` or text, acted on (`performClick`, `performTextInput`, `performScrollTo`) and checked
+  (`assertIsEnabled`, `assertIsSelected`, `assertDoesNotExist`). Stateless screens make this easy:
+  the test passes whatever state it wants.
+- **Documentation as part of the deliverable**: architecture diagrams in Mermaid (rendered by
+  GitHub), a syllabus map that points at exact files, a rehearsable demo script, and a debugging
+  guide based on this app's own logs.
+
+### Key files to read first
+
+1. `app/src/test/…/ui/MainDispatcherRule.kt`
+2. `app/src/test/…/ui/home/HomeViewModelTest.kt` (`search_waitsForTypingToPause_thenRunsOnce`)
+3. `app/src/test/…/ui/post/PostItemViewModelTest.kt` (`draft_survivesProcessDeath`)
+4. `app/src/androidTest/…/ui/post/PostItemScreenTest.kt`, `ui/home/HomeScreenTest.kt`, `ui/auth/LoginScreenTest.kt`
+5. `docs/ARCHITECTURE.md`, then `docs/SYLLABUS_MAPPING.md`
+
+### Questions an examiner might ask
+
+1. **How do you unit-test a 300 ms debounce without waiting 300 ms?**
+   With virtual time. The ViewModel's Main dispatcher is a `StandardTestDispatcher`, so the test
+   types three letters 100 ms apart, advances 299 ms and checks no search ran, then advances 2 ms
+   more and checks exactly one search ran, for the last text. The test takes milliseconds.
+
+2. **Why fakes instead of mocks?**
+   The ViewModels depend on small interfaces, so a fake is a short class with fixed data and a list
+   of calls. It behaves like the real thing (Flows emit, suspend functions suspend), and the test
+   reads as plain Kotlin with no mocking framework.
+
+3. **How does the test prove the Post draft survives process death?**
+   It fills the form in one ViewModel, copies every value from its `SavedStateHandle` into a brand
+   new handle (exactly what Android restores) and creates a second ViewModel from it. The second
+   form must equal the first, and the new item's id must be the same, so posting after a restore
+   updates one item instead of creating a duplicate.
+
+4. **What's the difference between your JVM tests and your instrumented tests?**
+   JVM tests (`src/test`) run on the computer in seconds: pure logic and ViewModels with fakes.
+   Instrumented tests (`src/androidTest`) need a device or emulator: Room on SQLite, the migration
+   helper, the real MediaPipe model (native code) and Compose UI tests.
+
+5. **Why test the stateless screen rather than the whole app in UI tests?**
+   The screen takes plain state, so the test controls exactly what's shown and needs no Firebase,
+   network or account. It's fast and never flaky because of the backend. The Post test still uses
+   the real `PostItemViewModel` (with a fake data source), so the real validation decides whether
+   the button is enabled.
+
+6. **How would you find which hard filter excluded a pair?**
+   Put a breakpoint (optionally conditional on the title) at the start of `MatchScorer.score`, open
+   the item so its matches are recomputed, and step over. The `return null` line it stops on is the
+   filter. Or debug the same case in `MatchScorerTest` without a device.
+
+7. **A tester reports a crash. What do you do first?**
+   Logcat with `package:mine is:crash`: read the exception type and message, then the first
+   `at com.matchitcampus.app…` line (where our code threw), then any `Caused by:`, reading the last
+   one. Click the line to jump to the code, reproduce it, and add a test that fails before the fix.
+
+8. **How did you resolve a merge conflict?**
+   `git merge origin/main` stopped with `CONFLICT (content)`. Android Studio's merge tool showed my
+   version, theirs and the result. We picked the final text, applied it, committed the merge and
+   pushed, and the pull request became mergeable (`docs/GIT_WORKFLOW.md`).
+
+---
+
+## Revising for the viva
+
+A suggested order to go through the whole project:
+
+1. **The story**: `README.md`, then rehearse `docs/DEMO_SCRIPT.md` once on the emulator.
+2. **The shape**: `docs/ARCHITECTURE.md`. Be able to draw the layer diagram and the sync and
+   claims sequences from memory.
+3. **One feature top to bottom**: posting an item. `PostItemScreen` → `PostItemViewModel` →
+   `ItemRepository.saveItem` → Room → `SyncManager.pushPending` → Firestore, then
+   `MatchRepository` embeds it and the matches appear on the item screen.
+4. **The topics**: `docs/SYLLABUS_MAPPING.md`, one unit at a time. Open each file it points to and
+   read the KDoc.
+5. **The questions**: each phase's "Questions an examiner might ask" above.
+6. **Hands-on**: `docs/DEBUGGING.md` (Logcat filters, a breakpoint in `MatchScorer.score`, the
+   Database Inspector, the test crash) and the conflict exercise in `docs/GIT_WORKFLOW.md`.
