@@ -18,11 +18,11 @@ From Phase 2 on, all work is committed and pushed directly to `main` (see the
 | 5 Core UI | Dev A (MalayShikharSoni) | `main` | — | yes |
 | 6 Location + map | Dev B (anugyajais) | `main` | — | yes |
 | 7 Polish + migration | Dev A (MalayShikharSoni) | `main` | — | yes |
-| 8 Tests + docs | Dev B | `main` | — | |
+| 8 Tests + docs | Dev B (anugyajais) | `main` | — | yes |
 
 ## 2. Current state
 
-**What works (end of Phase 7):**
+**What works (end of Phase 8, the last planned phase):**
 - The project builds (`./gradlew assembleDebug`) and unit tests pass (`./gradlew testDebugUnitTest`).
 - Package / applicationId `com.matchitcampus.app`, minSdk 26, compile/target SDK 37.
 - `MatchItApp` (Application) builds an `AppContainer` holding the app-wide `applicationScope`.
@@ -77,7 +77,10 @@ From Phase 2 on, all work is committed and pushed directly to `main` (see the
     `observeMatches(itemId)` gives the best 5 live matches (Room Flow); `search(query, type)` ranks
     a feed tab. Logcat: `tag:MatchIt/MatchRepository` (per-component scores of the best matches).
   - The UI shows matches and search from Phase 5 on.
-- Tests: **160 JVM unit tests and 56 instrumented tests after Phase 7** (it added the
+- Tests: **188 JVM unit tests and 64 instrumented tests after Phase 8** (it added
+  `HomeViewModelTest`, `PostItemViewModelTest` and the Compose UI tests `LoginScreenTest`,
+  `PostItemScreenTest`, `HomeScreenTest`; clean build + both suites green on 2026-11-28, instrumented
+  on AVD `Pixel_9_Pro`). Before that: 160 JVM unit tests and 56 instrumented tests after Phase 7 (it added the
   `MigrationTest` pair, colour mapping/merge/normaliser/validation tests, `DemoDataTest` and
   `HomeLayoutTest`; both suites green on 2026-11-26, instrumented on AVD `Pixel_10_Pro`).
   Before that: 148 JVM unit tests after Phase 6 (it added `ZoneResolver`, `MapGeoJson`, `ItemPositions`,
@@ -169,6 +172,17 @@ From Phase 2 on, all work is committed and pushed directly to `main` (see the
   Aman (LOST) with the real model ranking **all 5 pairs first** (0.89–0.96 vs runners-up 0.67–0.82);
   colour field and detail line; two-pane Home at tablet size (`adb shell wm size 2560x1600` +
   `wm density 320`, then `wm size reset` / `wm density reset`); the new icon in the launcher.
+
+- **Tests and docs (Phase 8).**
+  - ViewModel tests run on the JVM with fakes of `FeedDataSource` / `PostItemDataSource` and
+    `ui/MainDispatcherRule` (a `StandardTestDispatcher` as Main, so the 300 ms debounce is checked
+    with virtual time). Process death is simulated by copying a `SavedStateHandle` into a new one.
+  - Compose UI tests (`androidTest/…/ui/`) drive the stateless screens with test tags; the Post test
+    uses the real `PostItemViewModel` over a fake data source.
+  - Docs: `README.md`, `docs/ARCHITECTURE.md` (Mermaid), `docs/SYLLABUS_MAPPING.md`,
+    `docs/DEMO_SCRIPT.md`, `docs/DEBUGGING.md`, `docs/GIT_WORKFLOW.md` (with the hand-done
+    conflict exercise), and Phase 8 + a revision guide in `docs/LEARNING_NOTES.md`.
+  - `ZonePickerSheet`'s list is now a separate, previewable `ZoneList`.
 
 **How to run:** open the project root in Android Studio, make sure `app/google-services.json`
 exists (see section 5), then Run ▶ on an emulator or device.
@@ -396,6 +410,20 @@ exists (see section 5), then Run ▶ on an emulator or device.
 - **Phase 7, small fixes found on the device:** the Map legend sat under the status bar
   (`statusBarsPadding`); the collapsed Post FAB had no accessibility label.
 
+- **Phase 8, `unitTests.isReturnDefaultValues = true`** in `app/build.gradle.kts`, so `android.util.Log`
+  in ViewModels returns 0 on the JVM instead of throwing. Chosen over Robolectric (no extra library).
+- **Phase 8, fakes instead of a mocking library:** the ViewModels already depend on small
+  interfaces, so hand-written fakes are shorter and easier to explain.
+- **Phase 8, one-shot `SharedFlow` events are collected on `UnconfinedTestDispatcher` in tests.**
+  `advanceUntilIdle()` doesn't run `backgroundScope` work by itself, so a collector on the standard
+  dispatcher never received the event and the ViewModel's `emit` stayed suspended.
+- **Phase 8, the Login UI test hosts `LoginScreen` with a small state holder** that applies
+  `AuthValidator` on submit, because `LoginViewModel` needs the concrete Firebase `AuthRepository`.
+- **Phase 8, the Post UI test sets category and zone through `onAction`** rather than opening the
+  dropdown and bottom sheet; title, description, type and question go through the UI.
+- **Phase 8, `SYLLABUS_MAPPING.md` covers every topic in brief §13.** The brief doesn't list the
+  syllabus practicals themselves, so add rows if the official practical list is shared.
+
 ### Library versions
 
 Checked on Google Maven / Maven Central on 2026-11-05. "In use" means it's already in
@@ -471,6 +499,10 @@ MapLibre Compose, which is pre-1.0.
   Sign in as each and use Debug tools → "Remove my demo items" to clear them, or keep them for the demo.
 - Zone Capture's "Copy JSON" was tapped in Phase 7 but its result wasn't checked by pasting; do
   that when capturing the real zones.
+- **Firestore rules test script** (Phase 3, emulator-based) is still not in the repo; optional.
+- **The demo script's live pair** (`docs/DEMO_SCRIPT.md`: "Black earphone case" / "Lost my JBL
+  earbuds cover", and the `headphone pouch` search) wasn't rehearsed on a device in Phase 8.
+  Rehearse once; remove the Phase 7 demo items first if a clean feed is wanted.
 - The real-model sanity test needs a device/emulator (`./gradlew connectedDebugAndroidTest`),
   because MediaPipe runs native code. The JVM tests use a fake `Embedder`.
 
@@ -482,7 +514,9 @@ Things each laptop needs that are **not** in the repo:
   `com.matchitcampus.app`). Git-ignored. Without it the build fails at `processDebugGoogleServices`.
 - JDK 17+ (Android Studio's bundled JDK is fine) and Android SDK platform 37.
 - Dev B's laptop: Android Studio 2025.3 (build 253), hence AGP 9.2.0. AVD `Pixel_9_Pro` is used
-  for the connected tests.
+  for the connected tests. Only ~2 GB RAM is free: the emulator quit by itself while Gradle was
+  compiling. Build first (`./gradlew assembleDebug assembleDebugAndroidTest`), then start it with
+  `emulator -avd Pixel_9_Pro -no-snapshot-save -no-boot-anim -memory 2048`, then run connected tests.
 - The `.claude/` folder in the project root (shared directly, git-ignored).
 - **Dev A's emulator (`Pixel_10_Pro`):** start it with `-no-snapshot-load` (its saved snapshot came
   from the disk-full crash and leaves adb "offline"). If the app says it can't reach the server,
@@ -498,21 +532,12 @@ Things each laptop needs that are **not** in the repo:
 
 ## 6. Next phase
 
-**Phase 8: Tests and docs**, driven by **Dev B**, working directly on `main`.
-- `git checkout main && git pull` first. Phase 7 is on `main`.
-- **Compose UI tests** (brief §10) can use the existing test tags: `AuthTestTags` (Login),
-  `PostItemTestTags` (TYPE_LOST/TYPE_FOUND, TITLE, DESCRIPTION, COLOR, QUESTION, SUBMIT; the
-  question field only exists for FOUND), `HomeTestTags` (SEARCH, TAB_LOST/TAB_FOUND, LIST, NEAR_ME,
-  CLEAR_FILTERS). The stateless `XxxScreen` composables take plain state, so tests can pass fakes.
-- **ViewModel tests** for `HomeViewModel` (filters, search debounce with `StandardTestDispatcher`) and
-  `PostItemViewModel` (validation, draft restore from `SavedStateHandle`): both take small
-  interfaces (`FeedDataSource`, `PostItemDataSource`) for fakes. They log with `android.util.Log`, so
-  add `testOptions { unitTests.isReturnDefaultValues = true }` (see Known issues).
-- **Docs:** README, ARCHITECTURE (Mermaid), SYLLABUS_MAPPING, DEMO_SCRIPT, DEBUGGING, GIT_WORKFLOW,
-  final HANDOFF, LEARNING_NOTES. For DEMO_SCRIPT, the demo data buttons give a ready-made set
-  (seed FOUND as Riya, LOST as Aman). For SYLLABUS_MAPPING: migration = `Migrations.kt` +
-  `MigrationTest`; responsive UI = `isTwoPaneWidth` / `navigationSuiteTypeFor`; performance =
-  Compose reports flag; animations = see the Phase 5 and 7 notes.
-- The rules test script (Phase 3, emulator) could still be added to the repo (Known issues).
-- Still by hand (brief §14): walk the campus with Zone Capture and paste the JSON into
-  `campus_zones.json`; then update `ZoneSeedParserTest.realSeedFile_isStillAllPlaceholders`.
+**All eight planned phases are done** (Phase 8 finished 2026-11-28 by Dev B). There is no Phase 9
+in the brief. Remaining work, all by hand or optional:
+- Walk the campus with Zone Capture, paste the exported JSON into `campus_zones.json`, verify the
+  zone names, and update `ZoneSeedParserTest.realSeedFile_isStillAllPlaceholders` (brief §14).
+- Do the conflict exercise in `docs/GIT_WORKFLOW.md` §2 together, by hand.
+- Rehearse `docs/DEMO_SCRIPT.md` on the emulator (and on two phones if possible).
+- Optional: add the Firestore rules test script; add `SYLLABUS_MAPPING.md` rows for the official
+  practical list.
+- Any new session: `git checkout main && git pull`, read the brief and this file first.
