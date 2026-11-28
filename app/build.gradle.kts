@@ -49,6 +49,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    testOptions {
+        // ViewModels log with android.util.Log. In JVM unit tests the android.jar stubs throw
+        // "Method ... not mocked"; this makes them return 0/null instead, so the ViewModel tests
+        // can run real code paths without Robolectric.
+        unitTests.isReturnDefaultValues = true
+    }
     buildFeatures {
         compose = true
         // BuildConfig.DEBUG hides the Debug tools screen in release builds.
