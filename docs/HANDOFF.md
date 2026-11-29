@@ -501,8 +501,11 @@ MapLibre Compose, which is pre-1.0.
   that when capturing the real zones.
 - **Firestore rules test script** (Phase 3, emulator-based) is still not in the repo; optional.
 - **The demo script's live pair** (`docs/DEMO_SCRIPT.md`: "Black earphone case" / "Lost my JBL
-  earbuds cover", and the `headphone pouch` search) wasn't rehearsed on a device in Phase 8.
-  Rehearse once; remove the Phase 7 demo items first if a clean feed is wanted.
+  earbuds cover") hasn't been posted and claimed in a rehearsal yet: do it once as the presenters,
+  removing the Phase 7 demo items first if a clean feed is wanted. The `headphone pouch` search
+  was checked on 2026-11-29 (Dev A, `Pixel_10_Pro`): "Black earphone case" ranks first of 13 found items.
+- **Re-verified on Dev A's laptop on 2026-11-29:** `clean assembleDebug testDebugUnitTest` (188 JVM
+  tests) and `connectedDebugAndroidTest` (64 tests) all green on AVD `Pixel_10_Pro`.
 - The real-model sanity test needs a device/emulator (`./gradlew connectedDebugAndroidTest`),
   because MediaPipe runs native code. The JVM tests use a fake `Embedder`.
 
