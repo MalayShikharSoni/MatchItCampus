@@ -10,8 +10,9 @@ data goes through Firestore).
 - [ ] `app/google-services.json` was present at build time, and `firebase/firestore.rules` is
       published in the console.
 - [ ] The phone has internet: sync and map tiles need it.
-- [ ] Two accounts exist, for example **Riya** (`riya@example.com`) and **Aman** (`aman@example.com`).
-      Create them on the Register screen beforehand. Registration needs the network.
+- [ ] Two accounts exist. The project's test accounts are **Riya** (`riya.test@matchit.dev`) and
+      **Aman** (`aman.test@matchit.dev`); or create your own on the Register screen beforehand
+      (registration needs the network).
 - [ ] **Clean slate** (recommended): the Phase 7 demo items are still in Firebase. Log in as
       each account and use Profile → Debug tools → **Remove my demo items**, so the live pair
       below is the only obvious match. (Or keep them; see "Variant: a busy feed".)
@@ -113,7 +114,7 @@ Shows the ranking among many items, with distractors.
 | Responsive layout | Rotate to landscape (navigation rail); on a tablet or `adb shell wm size 2560x1600` + `wm density 320` the Home screen shows list and detail side by side |
 | Dark theme | Switch the phone's theme; on Android 12+ colours follow the wallpaper |
 | Crash analysis | Debug tools → **Throw test exception**, then read the trace in Logcat (see `docs/DEBUGGING.md`) |
-| Zone capture | Debug tools → Zone Capture → tap a zone → **Set to my current location** → **Copy JSON** |
+| Zone capture | Debug tools → Zone capture → **Set here** on a zone (uses the current precise location) → **Copy JSON** |
 
 ## If something goes wrong
 
